@@ -31,20 +31,16 @@ const WEBSOCKET_PORT = 3001;
 const API_BASE_URL = `http://${LOCAL_IP}:${SPRING_BOOT_PORT}`;
 const SPRING_BOOT_API_URL = `${API_BASE_URL}/api/monitoring/all-targets`;
 
-const PING_INTERVAL_MS = 1000; // 5 detik
-const PING_TIMEOUT_SEC = 2; // Library 'ping' menggunakan DETIK
-// ------------------------------------
+const PING_INTERVAL_MS = 1000; 
+const PING_TIMEOUT_SEC = 2; 
 
 
-// Buat server HTTP dan Socket.io
 const httpServer = createServer();
 const io = new Server(httpServer, {
-    cors: { origin: "*", methods: ["GET", "POST"] } // Izinkan semua koneksi frontend
+    cors: { origin: "*", methods: ["GET", "POST"] } 
 });
 
-/**
- * Fungsi pingHost (menggunakan library 'ping')
- */
+
 function pingHost(ip) {
     return new Promise((resolve) => {
         ping.promise.probe(ip, { timeout: PING_TIMEOUT_SEC })
@@ -53,19 +49,15 @@ function pingHost(ip) {
     });
 }
 
-/**
- * Fungsi utama: Mengambil data dari API dan melakukan semua ping.
- */
+
 async function fetchAndPing() {
     console.log(`[${new Date().toLocaleTimeString()}] Memulai siklus ping...`);
     let targets = [];
 
-    // 1. Ambil daftar target dari Spring Boot
     try {
         const response = await axios.get(SPRING_BOOT_API_URL);
         targets = response.data;
 
-        // Validasi: Pastikan API mengembalikan 'deviceId' dan 'timbanganName'
         if (targets && targets.length > 0 && targets.some(t => t.deviceType !== 'SAP' && (t.deviceId === undefined || t.timbanganName === undefined))) {
              console.error("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
              console.error("ERROR: API Spring Boot TIDAK MENGEMBALIKAN 'deviceId' atau 'timbanganName'.");
@@ -83,23 +75,23 @@ async function fetchAndPing() {
         return;
     }
 
-    // 2. Lakukan semua ping secara bersamaan
+
     const pingPromises = targets.map(target => pingHost(target.ipAddress));
     const results = await Promise.all(pingPromises);
 
-    // 3. Buat objek status { deviceId: status, ..., 'SAP': status }
+
     const statusResult = {};
     const sapTarget = targets.find(t => t.deviceType === 'SAP');
     const sapResult = sapTarget ? results.find(r => r.ip === sapTarget.ipAddress) : null;
     statusResult['SAP'] = sapResult ? sapResult.status : 'DOWN';
 
-    const resultsByTimbangan = {}; // Untuk room produksi
-    const adminSummary = { // Untuk room admin
+    const resultsByTimbangan = {}; 
+    const adminSummary = { 
         sapStatus: statusResult['SAP'],
         companies: {}
     };
 
-    // 4. Proses semua device (PLC & Barrier Gate)
+    
     for (const target of targets) {
         if (target.deviceType === 'SAP') continue;
 
@@ -109,29 +101,29 @@ async function fetchAndPing() {
             continue;
         }
 
-        // Cari hasil ping
+    
         const result = results.find(r => r.ip === ipAddress);
         const deviceStatus = result ? result.status : 'DOWN';
 
-        // A. Kelompokkan untuk Room Produksi (per timbanganId)
+        
         if (!resultsByTimbangan[timbanganId]) {
             resultsByTimbangan[timbanganId] = {};
         }
         resultsByTimbangan[timbanganId][deviceId] = deviceStatus;
 
-        // B. Kelompokkan untuk Ringkasan Admin
+        
         if (!adminSummary.companies[companyName]) {
             adminSummary.companies[companyName] = {};
         }
         if (!adminSummary.companies[companyName][timbanganId]) {
             adminSummary.companies[companyName][timbanganId] = {
-                timbanganName: timbanganName || `Timbangan ${timbanganId}`, // Ambil nama timbangan
+                timbanganName: timbanganName || `Timbangan ${timbanganId}`, 
                 total: 0,
                 up: 0,
                 down: 0
             };
         }
-        // Hitung status
+        
         adminSummary.companies[companyName][timbanganId].total++;
         if (deviceStatus === 'UP') {
             adminSummary.companies[companyName][timbanganId].up++;
@@ -140,7 +132,7 @@ async function fetchAndPing() {
         }
     }
 
-    // 5. Kirim hasil ke Room Produksi
+
     console.log("--- Hasil Ping (by ID) untuk Produksi ---");
     for (const [timbanganId, deviceStatuses] of Object.entries(resultsByTimbangan)) {
         const payload = { ...deviceStatuses, SAP: statusResult['SAP'] };
@@ -150,36 +142,35 @@ async function fetchAndPing() {
     }
     console.log("-----------------------------------------");
 
-    // 6. Kirim Ringkasan ke Room Admin
     console.log("Mengirim ringkasan ke admin_overview:", adminSummary);
     io.to('admin_overview').emit('overview-update', adminSummary);
     console.log("--------------------");
 }
 
-// Logika koneksi WebSocket
+
 io.on('connection', (socket) => {
     console.log(`[INFO] Client baru terhubung: ${socket.id}`);
 
-    // Listener untuk room Produksi (view.js)
+    
     socket.on('join-room', (timbanganId) => {
         const roomName = `timbangan_${timbanganId}`;
         socket.join(roomName);
         console.log(`[INFO] Client ${socket.id} bergabung ke room: ${roomName}`);
     });
 
-    // Listener untuk room Admin (admin.js)
+
     socket.on('join-admin-room', () => {
         socket.join('admin_overview');
         console.log(`[INFO] Admin ${socket.id} bergabung ke room: admin_overview`);
     });
 
-    // Listener saat frontend terputus
+    
     socket.on('disconnect', () => {
         console.log(`[INFO] Client terputus: ${socket.id}`);
     });
 });
 
-// Jalankan server HTTP
+
 httpServer.listen(WEBSOCKET_PORT, () => {
     console.log(`=======================================================`);
     console.log(`IP Server Monitoring Node.js: ${LOCAL_IP}`);
@@ -188,7 +179,7 @@ httpServer.listen(WEBSOCKET_PORT, () => {
     console.log(`>>> Siap menerima koneksi WebSocket...`);
     console.log(`=======================================================`);
 
-    // Mulai loop ping
-    fetchAndPing(); // Jalankan pertama kali
-    setInterval(fetchAndPing, PING_INTERVAL_MS); // Ulangi setiap interval
+    
+    fetchAndPing(); 
+    setInterval(fetchAndPing, PING_INTERVAL_MS); 
 });
