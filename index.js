@@ -4,13 +4,8 @@ const os = require('os');
 const { createServer } = require('http');
 const { Server } = require('socket.io');
 
-// ------------------------------------------------------------------
-// --- FUNGSI DETEKSI IP OTOMATIS (AGAR SELALU BISA DIAKSES DI LAN) ---
-// ------------------------------------------------------------------
-
 /**
- * Fungsi untuk menemukan alamat IP lokal PC server saat ini.
- * @returns {string} Alamat IP lokal (misalnya: 192.168.1.5)
+@returns {string}
  */
 function getLocalIpAddress() {
     const interfaces = os.networkInterfaces();
