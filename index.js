@@ -1,6 +1,6 @@
 const axios = require('axios');
 const ping = require('ping');
-const os = require('os'); // Import untuk deteksi IP
+const os = require('os');
 const { createServer } = require('http');
 const { Server } = require('socket.io');
 
