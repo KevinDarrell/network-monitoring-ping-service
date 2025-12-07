@@ -12,26 +12,22 @@ function getLocalIpAddress() {
     for (const interfaceName in interfaces) {
         const netInterfaces = interfaces[interfaceName];
         for (const netInterface of netInterfaces) {
-            // Abaikan loopback (127.0.0.1) dan pastikan itu IPv4 dan bukan internal
+        
             if (netInterface.family === 'IPv4' && !netInterface.internal) {
-                // Biasanya, ini akan mengambil alamat IP LAN/WiFi yang benar
+                
                 return netInterface.address;
             }
         }
     }
-    // Fallback jika tidak ditemukan IP jaringan yang valid
     console.error("Warning: Local IP address not found. Falling back to localhost.");
     return '127.0.0.1';
 }
 
-// Dapatkan IP lokal secara otomatis
 const LOCAL_IP = getLocalIpAddress();
 
-// --- Konfigurasi Dinamis & Statis ---
 const SPRING_BOOT_PORT = 8080;
 const WEBSOCKET_PORT = 3001;
 
-// URL Endpoint Spring Boot (menggunakan IP yang ditemukan secara otomatis)
 const API_BASE_URL = `http://${LOCAL_IP}:${SPRING_BOOT_PORT}`;
 const SPRING_BOOT_API_URL = `${API_BASE_URL}/api/monitoring/all-targets`;
 
